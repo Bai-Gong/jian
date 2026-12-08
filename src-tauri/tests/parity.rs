@@ -7,7 +7,7 @@
 //!   同点位 rawvideo（f∈{0,45,88} 逐像素）；另锁 ye 引擎 PNG 出口
 //!   （[`jian_lib::ye_engine::extract_frame_ye_impl`] 返回 PNG 字节的魔数/
 //!   非空，§3.3 jian 侧口径——两段各自断言，不解码 PNG）与不可解音轨
-//!   向量的整体打回行为（§2.2 行为锁定）。
+//!   向量的单视频轨抽帧行为。
 //! - **波形**：分别直调 pub 双轨 [`jian_lib::waveform::waveform_peaks_ye`]
 //!   与 [`waveform_peaks_ffmpeg`]（§2.3 拆分的接缝）同容差对拍，正弦/
 //!   白噪声两向量都过（§3.2）。
@@ -343,7 +343,7 @@ fn ensure_vec_cover() -> Option<PathBuf> {
 }
 
 /// 对拍点位（µs）：`t = f × 33333 + 5000`（§3.1 修正案——三点均落在
-/// 目标帧 pts 与后继帧 pts 之间，两侧「取 pts ≥ t 的首帧」语义一致取到帧 f）。
+/// 第 f 帧与后继帧的 PTS 之间，两侧均取 PTS ≥ t 的第一帧）。
 fn point_us(frame: i64) -> i64 {
     frame * 33_333 + 5_000
 }
@@ -365,10 +365,13 @@ fn reference_frame(exe: &Path, vec: &Path, t_us: i64, tag: &str) -> Vec<u8> {
         f64::from(i32::try_from(t_us).expect("时点在 i32 域")) / 1e6
     );
     let status = Command::new(exe)
-        .args(["-v", "error", "-ss"])
+        .args(["-v", "error", "-cpuflags", "0", "-ss"])
         .arg(&seconds)
         .arg("-i")
         .arg(vec)
+        // 冶抽帧按最近邻扩展 4:2:0 色度，在 RGB 输出端一次舍入。
+        // 显式选择同一转换算法，避免宿主 SIMD 分支改变像素参考值。
+        .args(["-sws_flags", "neighbor+full_chroma_int+accurate_rnd"])
         .args(["-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgba"])
         .arg(&out)
         .status()
@@ -518,6 +521,10 @@ fn run_waveform_parity(vec_name: &str, recipe: &[&str], channels: usize) {
     );
     assert_eq!(ye_got.buckets, BUCKETS, "{vec_name}：ye 轨桶数=请求值");
     assert_eq!(ff_got.buckets, BUCKETS, "{vec_name}：ffmpeg 轨桶数=请求值");
+    assert_eq!(
+        ye_got.bucket_samples, ff_got.bucket_samples,
+        "{vec_name}：原始 AAC 采样按相同桶宽分组"
+    );
     let worst = assert_peaks_close(&ye_got.peaks, &ff_got.peaks, vec_name);
     eprintln!(
         "parity[波形 {vec_name}]：双轨实测最坏差 |Δmin|={:.3e} |Δmax|={:.3e} \
@@ -530,16 +537,6 @@ fn run_waveform_parity(vec_name: &str, recipe: &[&str], channels: usize) {
 
 /// vec.mp4 三点位像素对拍：直调 `ye::frame_grab::decode_frame_rgba` vs
 /// ffmpeg 同点位 rawvideo（宽高精确等后逐像素比，f ∈ {0,45,88}）。
-///
-/// 实测留档（2026-10-27，duan binaries ffmpeg N-127696）：三点位均超
-/// 容差——f=0 max |Δ|=21（Δ=0 占比 0.770）、f=45 → 35（0.817）、f=88 →
-/// 130（0.708）。f=0 已在 jian 集成路径复测（21、0.77042，与 ye 侧逐位
-/// 同数——同一份 ye 解码器经路径依赖链接、同一向量与 ffmpeg，f=45/88
-/// 承 ye 侧同向量实测）；分歧归因 ye H.264 解码器（§3.1 冻结向量上解码
-/// YUV 与 ffmpeg 存在两处独立分歧：去块启用首差帧 0 luma / 关去块仍首差
-/// 帧 81 chroma，90 帧 max_abs=74；像素核 |Δ|≤1 与帧定位已排除——ye 侧
-/// T3 交付状态同源）。解码器修复另行排期（ye 侧本轮裁决），修复工程师
-/// 收口后翻除 `#[ignore]` 过门（`-- --ignored` 可显式重跑看失败明细）。
 #[test]
 fn 基线向量三时点抽帧与ffmpeg参考一致() {
     let Some(path) = ensure_vector("vec.mp4", VEC_VIDEO_ARGS) else {

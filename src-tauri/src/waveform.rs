@@ -7,7 +7,7 @@
 //!   （桶数入口——收全样本后按数分桶，实桶不足时尾部以静默零值桶补齐，
 //!   **返回桶数恒等于请求值**；不经 probe 时长估算——「估算时长定桶数」
 //!   的路线估算误差会直接变成桶数误差，本轨不走）；
-//! - **ffmpeg 轨** [`waveform_peaks_ffmpeg`]：`ffmpeg [-ignore_editlist 1] -i …
+//! - **ffmpeg 轨** [`waveform_peaks_ffmpeg`]：`ffmpeg [-ignore_editlist 1 -flags2:a +skip_manual] -i …
 //!   -map 0:a:0 -f f32le pipe:1` 流式读 stdout（管道收字节不落临时文件；
 //!   -ignore_editlist 仅 mov 家族素材添加，见下），声道数/采样率/容器名经
 //!   ffprobe 取首条音频流（ffmpeg/ffprobe 定位复用 ffmpeg_info），样本喂
@@ -42,10 +42,9 @@
 //! - 两轨都收全样本再分桶（桶长 = ceil(样本数/桶数) 依赖总样本数）：长
 //!   素材内存随时长线性增长，流式化归 ye M4（ye waveform 模块文档同款
 //!   遗留口径）；
-//! - edit list（elst）在 ffmpeg 轨**输入侧**忽略（-ignore_editlist 1，须在
-//!   -i 之前；仅 mov 家族素材添加——该选项只存在于 mov 家族 demuxer，其余
-//!   容器传了 ffmpeg 直接报 Option not found，wav 实测）：ye 不应用 elst
-//!   修剪，忽略后两轨样本视野一致（含 AAC priming 段），桶间数值才可对拍。
+//! - MOV 家族的裸波形保留 AAC 首尾填充。输入侧 `-ignore_editlist 1` 忽略
+//!   播放剪裁表，`-flags2:a +skip_manual` 保留解码器原本会跳过的包内样本。
+//!   两轨使用完整解码样本分桶。其他容器沿用 FFmpeg 默认解码选项。
 //!
 //! 前端门面：src/core/media/waveform.ts（WaveformPeaks/PeakBucket 接口与
 //! 本模块返回结构 serde camelCase 逐字段对齐，注释互指——改字段须两侧
@@ -325,7 +324,7 @@ fn decode_f32le(bytes: &[u8]) -> Vec<f32> {
         .collect()
 }
 
-/// 跑 `ffmpeg [-ignore_editlist 1] -i path -map 0:a:0 -f f32le pipe:1`，
+/// 跑 `ffmpeg [-ignore_editlist 1 -flags2:a +skip_manual] -i path -map 0:a:0 -f f32le pipe:1`，
 /// 流式收全 stdout 原始字节（管道分块读，不落临时文件）。`-ignore_editlist 1`
 /// 是 mov 家族 demuxer 的输入侧选项，仅 [`is_mov_family`] 素材添加（其余
 /// 容器无此选项，传了直接报错——wav 实测）。
@@ -336,7 +335,9 @@ fn run_ffmpeg_f32le(ffmpeg: &Path, path: &Path, ignore_editlist: bool) -> Result
     let mut cmd = Command::new(ffmpeg);
     cmd.arg("-v").arg("error");
     if ignore_editlist {
-        cmd.arg("-ignore_editlist").arg("1");
+        // 裸波形包含每个 AAC 包的全部样本。MOV 解封装与解码器可分别
+        // 裁剪，单独关闭 edit list 仍可能丢掉尾包中的填充样本。
+        cmd.args(["-ignore_editlist", "1", "-flags2:a", "+skip_manual"]);
     }
     cmd.arg("-i")
         .arg(path)
@@ -381,7 +382,7 @@ fn run_ffmpeg_f32le(ffmpeg: &Path, path: &Path, ignore_editlist: bool) -> Result
 
 /// ffmpeg 轨（pub 纯库函数，不碰 Tauri 类型；pub 供单元测试直调）：
 /// ① ffprobe（ffmpeg_info 定位复用）取首条音频流声道数/采样率；
-/// ② ffmpeg `-ignore_editlist 1`（输入侧）+ `-map 0:a:0 -f f32le` 流式读
+/// ② ffmpeg `-ignore_editlist 1 -flags2:a +skip_manual`（输入侧）+ `-map 0:a:0 -f f32le` 流式读
 ///    stdout；
 /// ③ 小端解包 → 喂 ye 纯核 [`ye::waveform::peaks_by_bucket_count`]（与
 ///    ye 轨同一条分桶边界公式，桶数契约同源）。

@@ -21,7 +21,7 @@
 
 在预览画面拖动移动、Shift拖动缩放、Alt拖动旋转；精确值在属性面板输入。已有关键帧、变速、效果、转场、图片等数据保留，Rust预检汇总导出阻塞原因；不会静默扁平化。导出支持取消，失败和取消仅清理自有临时文件，已有目标文件拒绝覆盖。
 
-`timeline_export` 集成测试生成参考素材后在空PATH子进程验收探测、抽帧、波形与两视频层＋两音轨导出。Windows 打包：`npm run package:windows`。开发兼容引擎须显式 `--features compat-ffmpeg`；兼容对拍命令为 `cargo test --manifest-path src-tauri/Cargo.toml --features compat-ffmpeg --test parity`。默认安装包不得加入开发工具资源。
+`timeline_export` 集成测试生成参考素材后在空PATH子进程验收探测、抽帧、波形与两视频层＋两音轨导出。Windows 打包：`npm run package:windows`。开发兼容引擎须显式 `--features compat-ffmpeg`；兼容对拍命令为 `cargo test --manifest-path src-tauri/Cargo.toml --locked --features compat-ffmpeg --test parity`。默认安装包不得加入开发工具资源。
 
 - **四件套**（本地门禁，与 CI 同链 + 集成测试）：
   `cargo check --manifest-path src-tauri/Cargo.toml --locked` →
@@ -35,8 +35,7 @@
 - **ffmpeg 定位口径**（与 ye 仓测试统一，§2.5）：① `BJ_FFMPEG_DIR`（须 ffmpeg+ffprobe
   双 exe 齐备）→ ② 系统 `PATH` → ③ 仓相对 `../../duan/src-tauri/binaries`（dev 机
   duan 落点）→ ④ 全落空：打印原因，对拍测试按分级语义合法跳过（定位器命中而向量
-  生成失败＝测试失败，不许跳过）。CI安装外部基准工具并跑默认测试；本地兼容对拍须实跑
-  全绿（把 duan 的 `src-tauri/binaries` 加进 PATH 即三档全中）。
+  生成失败＝测试失败，不许跳过）。develop CI 安装 FFmpeg 和 ffprobe，运行默认测试及八项兼容对照。
 
 
 ## 项目文件

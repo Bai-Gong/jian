@@ -51,7 +51,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Bai-Gong/ye
-          ref: 37c3cd414da69a4c013c5a4730039806db6e2d46
+          ref: b124ff014a0f05b545b4c52c8bcc5b5fb7d01417
           path: ye
       - name: ye 挪到兄弟目录
         run: mv ye ../ye
@@ -70,6 +70,8 @@ jobs:
       # FFmpeg 仅用于开发/CI 参考比对，默认产品运行期不调用外部工具。
       - name: cargo test
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked
+      - name: 兼容引擎与 FFmpeg 对照
+        run: cargo test --manifest-path src-tauri/Cargo.toml --locked --features compat-ffmpeg --test parity -- --nocapture
 
   windows-package:
     name: 纯冶安装包 (Windows)
