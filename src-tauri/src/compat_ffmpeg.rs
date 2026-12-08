@@ -128,12 +128,13 @@ pub(crate) fn extract_frame_ffmpeg(path: &str, time_us: i64) -> Result<String, S
     let out = std::env::temp_dir().join(format!("jian-frame-{}.png", unique_token()));
     let result = Command::new(&ffmpeg)
         .arg("-y")
+        .args(["-cpuflags", "0"])
         .arg("-ss")
         .arg(&time_s)
         .arg("-i")
         .arg(path)
-        .arg("-frames:v")
-        .arg("1")
+        .args(["-sws_flags", crate::ye_engine::FFMPEG_RGBA_SCALE_FLAGS])
+        .args(["-frames:v", "1", "-pix_fmt", "rgba"])
         .arg(&out)
         .output()
         .map_err(|e| format!("启动 ffmpeg 失败（{ffmpeg}）: {e}"))?;

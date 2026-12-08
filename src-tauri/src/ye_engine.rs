@@ -6,6 +6,10 @@ use std::fs::File;
 use std::io::BufReader;
 use std::path::Path;
 
+/// Match Ye's nearest-neighbor chroma expansion and rounding in FFmpeg.
+#[cfg(any(feature = "compat-ffmpeg", test))]
+pub const FFMPEG_RGBA_SCALE_FLAGS: &str = "neighbor+full_chroma_int+accurate_rnd";
+
 use ye::convert::ConvertError;
 
 /// 时点钳 0（纯函数，供单测）：负时间对「取首个 pts ≥ 时点的帧」无意义，

@@ -44,7 +44,7 @@ static FILE_ID: AtomicU64 = AtomicU64::new(0);
 
 use jian_lib::probe::probe_media;
 use jian_lib::waveform::{PeakBucket, waveform_peaks_ffmpeg, waveform_peaks_ye};
-use jian_lib::ye_engine::extract_frame_ye_impl;
+use jian_lib::ye_engine::{FFMPEG_RGBA_SCALE_FLAGS, extract_frame_ye_impl};
 use ye::container::ReadSeek;
 use ye::frame_grab::decode_frame_rgba;
 
@@ -371,7 +371,7 @@ fn reference_frame(exe: &Path, vec: &Path, t_us: i64, tag: &str) -> Vec<u8> {
         .arg(vec)
         // 冶抽帧按最近邻扩展 4:2:0 色度，在 RGB 输出端一次舍入。
         // 显式选择同一转换算法，避免宿主 SIMD 分支改变像素参考值。
-        .args(["-sws_flags", "neighbor+full_chroma_int+accurate_rnd"])
+        .args(["-sws_flags", FFMPEG_RGBA_SCALE_FLAGS])
         .args(["-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgba"])
         .arg(&out)
         .status()
