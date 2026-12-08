@@ -707,7 +707,8 @@ mod tests {
             });
             let dir = std::env::temp_dir().join(format!("jian-wave-vec-{}", std::process::id()));
             std::fs::create_dir_all(&dir).expect("创建向量目录失败");
-            // 主向量：2s 立体声 0.8 幅正弦 48k AAC（PNS 关，ye AAC 解码面内）。
+            // 主向量：96 个完整 AAC 帧的 48k 立体声正弦（PNS 关）。
+            // 完整帧让末桶仍在稳态，避免把编码器补白混进解码对比。
             // 用 aevalsrc 显式给幅度而非 sine 源——后者固定约 0.0885 幅
             // （-21dBFS 量级），波形测试的峰值就是产品本身，要真实幅值。
             run_ffmpeg_gen(
@@ -716,7 +717,7 @@ mod tests {
                     "-f",
                     "lavfi",
                     "-i",
-                    "aevalsrc=0.8*sin(2*PI*440*t):s=48000:d=2",
+                    "aevalsrc=0.8*sin(2*PI*440*t):s=48000:d=2.048",
                     "-ac",
                     "2",
                     "-c:a",

@@ -5,7 +5,7 @@
 //!
 //! - **抽帧**：直调 [`ye::frame_grab::decode_frame_rgba`] vs `ffmpeg -ss`
 //!   同点位 rawvideo（f∈{0,45,88} 逐像素）；另锁 ye 引擎 PNG 出口
-//!   （[`jian_lib::ye_engine::extract_frame_ye_impl`] 出临时 png 的魔数/
+//!   （[`jian_lib::ye_engine::extract_frame_ye_impl`] 返回 PNG 字节的魔数/
 //!   非空，§3.3 jian 侧口径——两段各自断言，不解码 PNG）与不可解音轨
 //!   向量的整体打回行为（§2.2 行为锁定）。
 //! - **波形**：分别直调 pub 双轨 [`jian_lib::waveform::waveform_peaks_ye`]
@@ -557,25 +557,20 @@ fn 基线向量三时点抽帧与ffmpeg参考一致() {
     let _ = std::fs::remove_file(&path); // 向量用后即删（仓库约定）。
 }
 
-/// ye 引擎 PNG 出口（§3.3 jian 侧）：`extract_frame_ye_impl` 出临时 png
-/// 文件——魔数（PNG 签名）与非空断言，不解码 PNG（encode 无损已有
-/// 逐字节 0 容差先例，ye 侧 lib.rs:16）。测试删掉自己产的临时文件；
-/// 生产轨临时 png 永不清理系已留档低危问题（docs/待开发.md:29，双引擎
-/// 后堆积翻倍——治理归该条，本测试不治理）。
+/// 素材卡收到合法且尺寸受限的 PNG 字节。
 #[test]
 fn ye引擎抽帧png出口魔数非空() {
     let Some(path) = ensure_vector("vec.mp4", VEC_VIDEO_ARGS) else {
         return; // 定位器落空：合法 skip。
     };
-    let out = extract_frame_ye_impl(&path, point_us(45))
+    let png = extract_frame_ye_impl(&path, point_us(45))
         .unwrap_or_else(|e| panic!("ye 引擎抽帧应成功（{}）：{e}", path.display()));
     let _ = std::fs::remove_file(&path); // 向量用后即删（仓库约定）。
-    let png =
-        std::fs::read(&out).unwrap_or_else(|err| panic!("读 ye 引擎临时 PNG 失败（{out}）：{err}"));
-    let _ = std::fs::remove_file(&out); // 测试自产文件用后即删。
-    assert!(!png.is_empty(), "PNG 出口非空");
-    assert!(png.len() > 8, "PNG 至少含 8 字节签名");
+    assert!(png.len() >= 24, "PNG 含签名与 IHDR 尺寸");
     assert_eq!(&png[0..8], &ye::png::SIGNATURE, "合法 PNG 签名开头");
+    let width = u32::from_be_bytes(png[16..20].try_into().unwrap());
+    let height = u32::from_be_bytes(png[20..24].try_into().unwrap());
+    assert!((1..=384).contains(&width) && (1..=216).contains(&height));
 }
 
 /// 无关的六声道音轨不阻塞视频抽帧，保持原有像素门限。

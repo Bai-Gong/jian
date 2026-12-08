@@ -75,8 +75,7 @@ fn static_timeline_runs_through_product_backend_and_preserves_existing_output() 
     assert_eq!(probe.used_engine, "ye");
     assert_eq!(probe.width, 32);
     let png = jian_lib::ye_engine::extract_frame_ye_impl(&input, 250000).unwrap();
-    assert!(std::fs::read(&png).unwrap().starts_with(b"\x89PNG"));
-    std::fs::remove_file(png).unwrap();
+    assert!(png.starts_with(b"\x89PNG"));
     let waveform = jian_lib::waveform::waveform(input.to_string_lossy().into(), 64).unwrap();
     assert_eq!(waveform.used_engine, "ye");
     assert_eq!(waveform.buckets, 64);

@@ -1,6 +1,6 @@
-//! 纯冶抽帧：素材箱返回原尺寸临时 PNG，时间线返回尺寸受限的 PNG 字节。
+//! 纯冶抽帧：素材箱和时间线均返回尺寸受限的 PNG 字节。
 //! 只解码视频，忽略无关音轨；能力不足或损坏素材如实报错，不回退外部工具。
-//! 时间线不生成临时图片文件，前端负责可视窗口调度与有界缓存。
+//! 前端负责可视窗口调度与有界缓存。
 
 use std::fs::File;
 use std::io::BufReader;
@@ -20,59 +20,29 @@ fn ye_grab_error(path: &str, err: &ConvertError) -> String {
     format!("ye 抽帧失败（{path}）: {err}")
 }
 
-/// 抽帧主体（纯库调用，不碰 Tauri 类型）：打开素材 → ye 门面取帧并编码
-/// PNG → 写 %TEMP% 下 `jian-frame-{纳秒-计数}.png` → 返回该文件绝对路径。
-///
-/// 打开、视频解码或落盘失败时返回错误；写入失败只删除自有半成品。
-pub fn extract_frame_ye_impl(path: &Path, time_us: i64) -> Result<String, String> {
-    let time_us = clamp_time_us(time_us);
+/// 素材卡用较大的预览尺寸，PNG 直接传到窗口。
+#[tauri::command(async)]
+pub fn extract_frame_ye(path: String, time_us: i64) -> Result<tauri::ipc::Response, String> {
+    extract_frame_ye_impl(Path::new(&path), time_us).map(tauri::ipc::Response::new)
+}
+
+pub fn extract_frame_ye_impl(path: &Path, time_us: i64) -> Result<Vec<u8>, String> {
+    thumbnail_png(path, time_us, 384, 216)
+}
+
+fn thumbnail_png(
+    path: &Path,
+    time_us: i64,
+    max_width: u32,
+    max_height: u32,
+) -> Result<Vec<u8>, String> {
     let file =
         File::open(path).map_err(|e| format!("ye 打开素材失败（{}）: {e}", path.display()))?;
-    let png = ye::frame_grab::grab_frame_png(Box::new(BufReader::new(file)), time_us)
-        .map_err(|e| ye_grab_error(&path.display().to_string(), &e))?;
-    let out = std::env::temp_dir().join(format!("jian-frame-{}.png", unique_token()));
-    use std::io::Write;
-    let mut file = std::fs::OpenOptions::new()
-        .create_new(true)
-        .write(true)
-        .open(&out)
-        .map_err(|e| format!("ye 写临时 PNG 失败（{}）: {e}", out.display()))?;
-    if let Err(e) = file.write_all(&png) {
-        drop(file);
-        let _ = std::fs::remove_file(&out);
-        return Err(e.to_string());
-    }
-    Ok(out.to_string_lossy().into_owned())
-}
-
-/// 进程内唯一文件名片段：纳秒时间戳 + 自增计数，足够临时文件去重。
-/// 与 ffmpeg 轨 ffmpeg.rs 的 unique_token 同格式同约定（该函数私有不可
-/// 复用，两轨各自计数，前缀同段保证同轨/跨轨均不撞名）。
-fn unique_token() -> String {
-    static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let n = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_nanos();
-    format!("{nanos}-{n}")
-}
-
-/// 抽帧（ye 引擎）：取 path 在 time_us 处的一帧，写成临时目录下的 PNG，
-/// 返回文件绝对路径；失败直接交给前端显示。
-#[tauri::command(async)]
-pub fn extract_frame_ye(path: String, time_us: i64) -> Result<String, String> {
-    extract_frame_ye_impl(Path::new(&path), time_us)
-}
-
-/// Bounded in-memory filmstrip images: no full-resolution PNG or temporary file
-/// is retained for each visible cell. Audio streams do not participate in decode.
-pub fn timeline_thumbnail_impl(path: &Path, time_us: i64) -> Result<Vec<u8>, String> {
-    let file = File::open(path).map_err(|e| format!("无法打开视频（{}）：{e}", path.display()))?;
-    let frame = ye::frame_grab::decode_frame_rgba(Box::new(BufReader::new(file)), time_us)
-        .map_err(|e| ye_grab_error(&path.display().to_string(), &e))?;
-    let scale = (192.0 / frame.width as f64)
-        .min(96.0 / frame.height as f64)
+    let frame =
+        ye::frame_grab::decode_frame_rgba(Box::new(BufReader::new(file)), clamp_time_us(time_us))
+            .map_err(|e| ye_grab_error(&path.display().to_string(), &e))?;
+    let scale = (f64::from(max_width) / f64::from(frame.width))
+        .min(f64::from(max_height) / f64::from(frame.height))
         .min(1.0);
     let width = ((frame.width as f64 * scale).floor() as u32).max(1);
     let height = ((frame.height as f64 * scale).floor() as u32).max(1);
@@ -90,6 +60,10 @@ pub fn timeline_thumbnail_impl(path: &Path, time_us: i64) -> Result<Vec<u8>, Str
 #[tauri::command(async)]
 pub fn timeline_thumbnail(path: String, time_us: i64) -> Result<Vec<u8>, String> {
     timeline_thumbnail_impl(Path::new(&path), time_us)
+}
+
+pub fn timeline_thumbnail_impl(path: &Path, time_us: i64) -> Result<Vec<u8>, String> {
+    thumbnail_png(path, time_us, 192, 96)
 }
 
 #[cfg(test)]
@@ -126,7 +100,7 @@ mod tests {
     #[test]
     fn 素材打不开时中文报错() {
         let missing = Path::new("jian-ye-engine-测试不存在的素材.mp4");
-        let err = extract_frame_ye_impl(missing, 0).expect_err("不存在的素材必须 Err");
+        let err = thumbnail_png(missing, 0, 384, 216).expect_err("不存在的素材必须 Err");
         assert!(err.contains("ye 打开素材失败"), "点明失败环节：{err}");
         assert!(
             err.contains("jian-ye-engine-测试不存在的素材.mp4"),

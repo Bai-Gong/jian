@@ -56,7 +56,7 @@ export function AssetCard({ asset, onInsert }: AssetCardProps) {
     return () => {
       cancelled = true;
     };
-  }, [asset.id, asset.kind]);
+  }, [asset.id, asset.kind, asset.path]);
 
   return (
     <article className="media-card" onDoubleClick={() => onInsert(asset.id)} title="双击插入到时间线">

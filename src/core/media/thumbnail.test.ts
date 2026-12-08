@@ -1,71 +1,44 @@
-/**
- * getThumbnail 双引擎测试：ye 轨优先，失败（能力面外等任何 Err）console.warn
- * 后回退 ffmpeg 轨 extract_frame。锁三点：① ye 成功直取（不碰 ffmpeg 轨，
- * 结果缓存命中不重复抽帧）；② ye 失败回退（同参落 ffmpeg 轨，warn 留现场）；
- * ③ 两轨均失败整体抛错不吞。invoke 全程 mock，不依赖真后端。
- */
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// 素材池桩：findAsset 只读 id/path（真实 MediaAsset 字段更多，桩按需给）。
-const stubAssets = vi.hoisted(() => [
-  { id: "a-ye", path: "C:/media/baseline.mp4" },
-  { id: "a-fallback", path: "C:/media/high.mp4" },
-  { id: "a-both-fail", path: "C:/media/broken.mp4" },
-]);
+const asset = vi.hoisted(() => ({ id: "a-video", path: "C:/media/baseline.mp4" }));
 
 vi.mock("../project/store", () => ({
-  useProjectStore: { getState: () => ({ document: { assets: stubAssets } }) },
+  useProjectStore: { getState: () => ({ document: { assets: [asset] } }) },
 }));
-
-vi.mock("@tauri-apps/api/core", () => ({
-  invoke: vi.fn(),
-  convertFileSrc: (path: string) => `asset-url://${path}`,
-}));
+vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 
 import { invoke } from "@tauri-apps/api/core";
-import { getThumbnail } from "./thumbnail";
+import { clearThumbnailCache, getThumbnail } from "./thumbnail";
 
-describe("getThumbnail（ye 优先双引擎）", () => {
-  let warnSpy: ReturnType<typeof vi.spyOn>;
-
+describe("素材箱缩略图", () => {
   beforeEach(() => {
     vi.mocked(invoke).mockReset();
-    warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    asset.path = "C:/media/baseline.mp4";
+    clearThumbnailCache();
   });
 
-  afterEach(() => {
-    warnSpy.mockRestore();
-  });
-
-  it("ye 成功直取：不碰 ffmpeg 轨，结果经 assetUrl 返回且缓存命中不重复抽帧", async () => {
-    vi.mocked(invoke).mockResolvedValueOnce("C:/Temp/jian-frame-111-0.png");
-
-    const url = await getThumbnail("a-ye", 1_500_000);
-
-    expect(url).toBe("asset-url://C:/Temp/jian-frame-111-0.png");
-    expect(invoke).toHaveBeenCalledTimes(1);
-    expect(invoke).toHaveBeenCalledWith("extract_frame_ye", {
-      path: "C:/media/baseline.mp4",
+  it("从冶的 PNG 字节生成图片，并共享同一抽帧请求", async () => {
+    vi.mocked(invoke).mockResolvedValueOnce(Uint8Array.of(137, 80, 78, 71).buffer);
+    const first = getThumbnail(asset.id, 1_500_000);
+    expect(getThumbnail(asset.id, 1_500_000)).toBe(first);
+    await expect(first).resolves.toBe("data:image/png;base64,iVBORw==");
+    expect(invoke).toHaveBeenCalledExactlyOnceWith("extract_frame_ye", {
+      path: asset.path,
       timeUs: 1_500_000,
     });
-
-    // 同 (assetId, timeUs) 二次调用走缓存：不再发起任何抽帧
-    await getThumbnail("a-ye", 1_500_000);
-    expect(invoke).toHaveBeenCalledTimes(1);
-    expect(warnSpy).not.toHaveBeenCalled();
   });
 
-  it("ye failure is surfaced without invoking a fallback", async () => {
-    vi.mocked(invoke).mockRejectedValueOnce("unsupported profile");
-    await expect(getThumbnail("a-fallback")).rejects.toBe("unsupported profile");
-    expect(invoke).toHaveBeenCalledTimes(1);
-    expect(invoke).toHaveBeenCalledWith("extract_frame_ye", {path:"C:/media/high.mp4",timeUs:0});
-    expect(warnSpy).not.toHaveBeenCalled();
+  it("失败后可以重试，也接收 WebView 的字节数组响应", async () => {
+    vi.mocked(invoke).mockRejectedValueOnce("损坏的容器");
+    await expect(getThumbnail(asset.id)).rejects.toBe("损坏的容器");
+    vi.mocked(invoke).mockResolvedValueOnce([137, 80, 78, 71]);
+    await expect(getThumbnail(asset.id)).resolves.toBe("data:image/png;base64,iVBORw==");
   });
-  it("failed requests can be retried without caching the error", async () => {
-    vi.mocked(invoke).mockRejectedValueOnce("bad box");
-    await expect(getThumbnail("a-both-fail")).rejects.toBe("bad box");
-    vi.mocked(invoke).mockResolvedValueOnce("C:/Temp/retried.png");
-    await expect(getThumbnail("a-both-fail")).resolves.toBe("asset-url://C:/Temp/retried.png");
+
+  it("重新链接素材后从新路径抽帧", async () => {
+    vi.mocked(invoke).mockResolvedValueOnce([1]).mockResolvedValueOnce([2]);
+    await expect(getThumbnail(asset.id)).resolves.toBe("data:image/png;base64,AQ==");
+    asset.path = "C:/media/relinked.mp4";
+    await expect(getThumbnail(asset.id)).resolves.toBe("data:image/png;base64,Ag==");
   });
 });
