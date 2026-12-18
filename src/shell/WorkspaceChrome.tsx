@@ -87,12 +87,21 @@ export function LayersPanel() {
   const assets = useProjectStore((s) => s.document.assets);
   const selection = useProjectStore((s) => s.selection);
   const [filter, setFilter] = useState("all");
-  const tracks = [...sequence.tracks.filter(t=>t.kind==="video").reverse(), ...sequence.tracks.filter(t=>t.kind==="audio").reverse()].filter((track) => filter === "all" || track.kind === filter);
+  const [state, setState] = useState("all");
+  const tracks = [...sequence.tracks.filter(t=>t.kind==="video").reverse(), ...sequence.tracks.filter(t=>t.kind==="audio").reverse()].filter((track) => filter === "all" || track.kind === filter)
+    .filter(track => state === "all" || (state === "empty" && !track.clips.length)
+      || (state === "locked" && track.locked) || (state === "muted" && track.muted)
+      || (state === "solo" && track.solo));
   const canDelete = sequence.tracks.some(track=>!track.locked && track.clips.some(clip=>selection.includes(clip.id)));
   return <section className="layers-panel" aria-label="图层与轨道">
     <header className="panel-tabs"><span className="is-active">轨道</span><small>{sequence.tracks.length} 个轨道</small><SlidersHorizontal size={13} /></header>
-    <div className="layers-filter"><select aria-label="筛选轨道类型" value={filter} onChange={(e) => setFilter(e.target.value)}><option value="all">全部轨道</option><option value="video">视频轨道</option><option value="audio">音频轨道</option></select><span>显示与声音</span></div>
+    <div className="layers-filter"><select aria-label="筛选轨道类型" value={filter} onChange={(e) => setFilter(e.target.value)}><option value="all">全部轨道</option><option value="video">视频轨道</option><option value="audio">音频轨道</option></select>
+      <select aria-label="筛选轨道状态" value={state} onChange={e => setState(e.target.value)}>
+        <option value="all">全部状态</option><option value="locked">已锁定</option>
+        <option value="muted">已静音</option><option value="solo">独奏</option><option value="empty">空轨道</option>
+      </select></div>
     <div className="layers-list">
+      {!tracks.length && <p className="layer-track__empty">没有符合条件的轨道</p>}
       {tracks.map((track) => <div className={`layer-track ${track.locked ? "is-locked" : ""}`} key={track.id}>
         <div className="layer-track__heading">{track.kind === "video" ? <Film size={13} /> : <Music2 size={13} />}<strong>{track.name}</strong><span />
           <button type="button" aria-label={`${track.name}独奏`} aria-pressed={track.solo} title="独奏音频" onClick={() => useProjectStore.getState().toggleTrackSolo(track.id)}>S</button>
