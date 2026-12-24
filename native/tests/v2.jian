@@ -1,0 +1,255 @@
+{
+  "format": "baigong-jian-project",
+  "version": 1,
+  "document": {
+    "version": 2,
+    "name": "未命名工程",
+    "assets": [
+      {
+        "id": "demo",
+        "path": "/media/test.mp4",
+        "kind": "video",
+        "durationUs": 2000000,
+        "width": 160,
+        "height": 96,
+        "fps": 29.97002997002997,
+        "hasAudio": true,
+        "videoCodec": "h264",
+        "audioCodec": "aac",
+        "sampleRate": 44100,
+        "channels": 2,
+        "addedAt": 0,
+        "audioStreams": [
+          {
+            "index": 1,
+            "name": "音轨 1",
+            "codec": "aac",
+            "sampleRate": 44100,
+            "channels": 2,
+            "startUs": 0,
+            "endUs": 2000000
+          },
+          {
+            "index": 4,
+            "name": "音轨 4",
+            "codec": "aac",
+            "sampleRate": 44100,
+            "channels": 2,
+            "startUs": 0,
+            "endUs": 2000000
+          }
+        ]
+      }
+    ],
+    "sequences": [
+      {
+        "id": "a6a90700-4557-4490-90f5-644e94aeec0f",
+        "name": "主序列",
+        "fps": 30,
+        "width": 1920,
+        "height": 1080,
+        "tracks": [
+          {
+            "id": "7f895fed-e192-457c-a8df-0583589dd204",
+            "kind": "video",
+            "name": "V1",
+            "locked": false,
+            "muted": false,
+            "solo": false,
+            "height": 72,
+            "clips": [
+              {
+                "id": "f25ab8fb-2272-4d2e-ba2c-b260911f8d4f",
+                "assetId": "demo",
+                "timelineStartUs": 12500,
+                "sourceInUs": 500000,
+                "sourceOutUs": 1500000,
+                "speed": 1,
+                "transform": {
+                  "x": {
+                    "kind": "keyframed",
+                    "keyframes": [
+                      {
+                        "tUs": 0,
+                        "value": -100,
+                        "easing": "linear"
+                      },
+                      {
+                        "tUs": 1000000,
+                        "value": 100,
+                        "easing": "linear"
+                      }
+                    ]
+                  },
+                  "y": {
+                    "kind": "static",
+                    "value": 0
+                  },
+                  "scale": {
+                    "kind": "static",
+                    "value": 1
+                  },
+                  "rotation": {
+                    "kind": "static",
+                    "value": 0
+                  },
+                  "opacity": {
+                    "kind": "static",
+                    "value": 1
+                  }
+                },
+                "audio": {
+                  "gain": {
+                    "kind": "static",
+                    "value": 1
+                  },
+                  "pan": {
+                    "kind": "static",
+                    "value": 0
+                  }
+                },
+                "effects": [
+                  {
+                    "id": "fx",
+                    "effectId": "vendor",
+                    "enabled": true,
+                    "params": {
+                      "detail": {
+                        "kind": "static",
+                        "value": 0.75
+                      }
+                    }
+                  }
+                ],
+                "inTransition": {
+                  "transitionId": "next",
+                  "durationUs": 100000,
+                  "params": {}
+                },
+                "outTransition": null,
+                "audioDetached": true,
+                "extension": {
+                  "data": [
+                    10,
+                    "旧版自定义信息"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "4e407025-27f9-4cbe-9fbf-d9a25b6a294b",
+            "kind": "audio",
+            "name": "A1",
+            "locked": false,
+            "muted": false,
+            "solo": false,
+            "height": 56,
+            "clips": [
+              {
+                "id": "3815340d-ff3a-4439-97c0-eb249096e1fe",
+                "assetId": "demo",
+                "timelineStartUs": 12500,
+                "sourceInUs": 500000,
+                "sourceOutUs": 1500000,
+                "speed": 1,
+                "transform": {
+                  "x": {
+                    "kind": "static",
+                    "value": 0
+                  },
+                  "y": {
+                    "kind": "static",
+                    "value": 0
+                  },
+                  "scale": {
+                    "kind": "static",
+                    "value": 1
+                  },
+                  "rotation": {
+                    "kind": "static",
+                    "value": 0
+                  },
+                  "opacity": {
+                    "kind": "static",
+                    "value": 1
+                  }
+                },
+                "audio": {
+                  "gain": {
+                    "kind": "static",
+                    "value": 1
+                  },
+                  "pan": {
+                    "kind": "static",
+                    "value": 0
+                  }
+                },
+                "effects": [],
+                "inTransition": null,
+                "outTransition": null,
+                "sourceStreamIndex": 1
+              }
+            ]
+          },
+          {
+            "id": "ac7a3e9c-628f-4777-8eed-ef5fffaaa7f6",
+            "kind": "audio",
+            "name": "A2",
+            "locked": false,
+            "muted": false,
+            "solo": false,
+            "height": 56,
+            "clips": [
+              {
+                "id": "81cf0855-784a-4a1e-99de-ba61046e6dd7",
+                "assetId": "demo",
+                "timelineStartUs": 12500,
+                "sourceInUs": 500000,
+                "sourceOutUs": 1500000,
+                "speed": 1,
+                "transform": {
+                  "x": {
+                    "kind": "static",
+                    "value": 0
+                  },
+                  "y": {
+                    "kind": "static",
+                    "value": 0
+                  },
+                  "scale": {
+                    "kind": "static",
+                    "value": 1
+                  },
+                  "rotation": {
+                    "kind": "static",
+                    "value": 0
+                  },
+                  "opacity": {
+                    "kind": "static",
+                    "value": 1
+                  }
+                },
+                "audio": {
+                  "gain": {
+                    "kind": "static",
+                    "value": 1
+                  },
+                  "pan": {
+                    "kind": "static",
+                    "value": 0
+                  }
+                },
+                "effects": [],
+                "inTransition": null,
+                "outTransition": null,
+                "sourceStreamIndex": 4
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "activeSequenceId": "a6a90700-4557-4490-90f5-644e94aeec0f"
+  }
+}
