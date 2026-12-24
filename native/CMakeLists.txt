@@ -18,7 +18,7 @@ target_link_libraries(jian_view PUBLIC jian_core Fang::Quick)
 if(NOT MSVC)
     target_compile_options(jian_view PRIVATE -Wall -Wextra)
 endif()
-fang_desktop(Jian NAME "百工·剪" ICON ../src-tauri/icons/icon PICTURES
+fang_desktop(Jian NAME "百工·剪" ICON assets/icon PICTURES
     SOURCES src/main.cpp
     QML Main.qml Home.qml MediaBin.qml Monitor.qml Inspector.qml Timeline.qml Setup.qml
     LIBRARIES jian_view)
