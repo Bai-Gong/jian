@@ -148,6 +148,7 @@ void Studio::install(State next, QUrl file, QByteArray bytes, bool open) {
   updatePreview(false);
   emit mediaChanged();
   emit changed();
+  emit installed();
 }
 void Studio::create() {
   if (!busy())

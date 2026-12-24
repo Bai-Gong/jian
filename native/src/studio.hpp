@@ -119,6 +119,7 @@ public:
 signals:
   void changed();
   void mediaChanged();
+  void installed();
   void jobChanged();
   void progressed();
   void saved();
